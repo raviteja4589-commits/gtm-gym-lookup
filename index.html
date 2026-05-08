@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTM Gym — Member Lookup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0b1120;
+      --bg2:         #0f1729;
+      --surface:     #1c2b45;
+      --surface2:    #243455;
+      --border:      rgba(255,255,255,0.07);
+      --border2:     rgba(255,255,255,0.12);
+      --accent:      #f97316;
+      --accent-glow: rgba(249,115,22,0.15);
+      --text:        #e2e8f0;
+      --text-dim:    #64748b;
+      --text-muted:  #475569;
+      --green:       #22c55e;
+      --red:         #ef4444;
+      --orange:      #f59e0b;
+      --card-bg:     #ffffff;
+      --card-text:   #1e293b;
+      --card-sub:    #64748b;
+      --card-line:   #f1f5f9;
+      --radius:      14px;
+      --radius-sm:   8px;
+      --radius-xs:   6px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    .app-header {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(11,17,32,0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .logo { display: flex; align-items: center; gap: 12px; }
+
+    .logo-mark {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent) 0%, #dc2626 100%);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px; flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(249,115,22,0.35);
+    }
+
+    .logo-name { font-size: 17px; font-weight: 700; color: #f1f5f9; line-height: 1.1; }
+    .logo-sub  { font-size: 11px; color: var(--text-dim); font-weight: 400; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .data-badge {
+      font-size: 11px; font-weight: 600;
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.22);
+      color: #86efac;
+      padding: 4px 10px; border-radius: 999px;
+      display: none;
+    }
+
+    .admin-btn {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      color: var(--text-dim);
+      padding: 8px 14px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .admin-btn:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+
+    /* ── Main ───────────────────────────────────── */
+    main {
+      flex: 1;
+      padding: 56px 24px 80px;
+      max-width: 800px;
+      margin: 0 auto; width: 100%;
+    }
+
+    /* ── Hero / Search ──────────────────────────── */
+    .search-section { text-align: center; margin-bottom: 40px; }
+
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 2px;
+      color: var(--accent);
+      background: var(--accent-glow);
+      border: 1px solid rgba(249,115,22,0.22);
+      padding: 4px 12px; border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    .hero-title {
+      font-size: 36px; font-weight: 800;
+      color: #f1f5f9; line-height: 1.15;
+      margin-bottom: 8px;
+    }
+
+    .hero-sub { font-size: 15px; color: var(--text-dim); margin-bottom: 28px; }
+
+    .search-wrap {
+      display: flex; gap: 8px;
+      max-width: 500px; margin: 0 auto 16px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1.5px solid var(--border2);
+      color: #f1f5f9;
+      padding: 14px 20px; border-radius: var(--radius-sm);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px; font-weight: 600; letter-spacing: 2px;
+      outline: none; transition: all 0.18s;
+      text-transform: uppercase;
+    }
+    .search-input::placeholder {
+      font-family: 'Outfit', sans-serif;
+      letter-spacing: 0; text-transform: none;
+      color: var(--text-muted); font-size: 14px; font-weight: 400;
+    }
+    .search-input:focus {
+      border-color: var(--accent); background: var(--surface2);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .search-btn {
+      background: var(--accent); color: #fff; border: none;
+      padding: 14px 26px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: all 0.18s; white-space: nowrap;
+    }
+    .search-btn:hover {
+      background: #ea6c08;
+      box-shadow: 0 4px 16px rgba(249,115,22,0.38);
+      transform: translateY(-1px);
+    }
+    .search-btn:active { transform: translateY(0); }
+
+    /* Chips */
+    .chips-wrap { display: none; margin-top: 16px; }
+    .chips-label {
+      font-size: 11px; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 1px;
+      font-weight: 600; margin-bottom: 8px;
+    }
+    .chips-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .chip {
+      background: var(--surface); border: 1px solid var(--border2);
+      color: #94a3b8; padding: 5px 12px; border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px;
+    }
+    .chip:hover { background: var(--surface2); color: var(--accent); border-color: rgba(249,115,22,0.4); }
+
+    /* No data */
+    .no-data-box {
+      background: var(--surface);
+      border: 1.5px dashed rgba(249,115,22,0.25);
+      border-radius: var(--radius);
+      padding: 52px 24px; text-align: center; display: none;
+    }
+    .no-data-icon  { font-size: 52px; margin-bottom: 14px; }
+    .no-data-title { font-size: 19px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    .no-data-body  { font-size: 14px; color: var(--text-muted); }
+
+    /* ── Result Card ─────────────────────────────── */
+    .not-found-box {
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: var(--radius); padding: 32px; text-align: center;
+      animation: cardIn 0.3s cubic-bezier(0.16,1,0.3,1);
+    }
+    .not-found-box p { color: var(--text-dim); font-size: 15px; }
+    .nf-id { font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+
+    .result-card {
+      background: var(--card-bg); border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 8px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(249,115,22,0.08);
+      animation: cardIn 0.35s cubic-bezier(0.16,1,0.3,1);
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(18px) scale(0.99); }
+      to   { opacity: 1; transform: translateY(0)    scale(1); }
+    }
+
+    /* Card head */
+    .card-head {
+      background: linear-gradient(135deg, #0f172a 0%, #1a2e50 60%, #0f172a 100%);
+      padding: 28px 32px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+      position: relative; overflow: hidden;
+    }
+    .card-head::before {
+      content: '';
+      position: absolute; top: -40%; right: -5%;
+      width: 280px; height: 280px;
+      background: radial-gradient(circle, rgba(249,115,22,0.09) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .member-name {
+      font-size: 26px; font-weight: 700;
+      color: #f1f5f9; line-height: 1.2; margin-bottom: 6px;
+    }
+    .member-id-pill {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px; font-weight: 600;
+      color: var(--accent);
+      background: rgba(249,115,22,0.12);
+      border: 1px solid rgba(249,115,22,0.28);
+      padding: 3px 10px; border-radius: 6px;
+      letter-spacing: 1px; margin-bottom: 10px;
+    }
+    .member-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px; font-weight: 600;
+      padding: 3px 10px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .tag-g { background: rgba(96,165,250,0.13); color: #93c5fd; border: 1px solid rgba(96,165,250,0.22); }
+    .tag-t { background: rgba(167,139,250,0.13); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.22); }
+
+    .status-pill {
+      flex-shrink: 0;
+      font-size: 11px; font-weight: 700;
+      padding: 6px 14px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap;
+    }
+    .s-active  { background: rgba(22,101,52,0.85);  color: #86efac; border: 1px solid #16a34a; }
+    .s-due     { background: rgba(120,53,15,0.85);  color: #fcd34d; border: 1px solid #d97706; }
+    .s-expired { background: rgba(127,29,29,0.85);  color: #fca5a5; border: 1px solid #dc2626; }
+    .s-default { background: rgba(30,58,138,0.85);  color: #93c5fd; border: 1px solid #3b82f6; }
+
+    /* Card sections */
+    .c-section { padding: 22px 32px; border-bottom: 1px solid var(--card-line); }
+    .c-section:last-child { border-bottom: none; }
+
+    .section-hd {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      color: #94a3b8; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-hd::after {
+      content: ''; flex: 1; height: 1px; background: var(--card-line);
+    }
+
+    .info-grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    }
+    .info-grid-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .info-lbl {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      color: #94a3b8; margin-bottom: 4px;
+    }
+    .info-val {
+      font-size: 15px; font-weight: 600;
+      color: var(--card-text); line-height: 1.3;
+    }
+    .info-val.mono   { font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+    .info-val.green  { color: #15803d; }
+    .info-val.red    { color: #dc2626; }
+    .info-val.orange { color: #d97706; }
+    .info-val.faded  { color: #94a3b8; font-style: italic; font-weight: 400; }
+
+    /* Progress */
+    .progress-wrap { padding: 16px 32px 24px; border-bottom: 1px solid var(--card-line); }
+    .progress-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .progress-lbl {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1.5px; color: #94a3b8;
+    }
+    .progress-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px; font-weight: 600; color: var(--card-text);
+    }
+    .progress-track {
+      height: 8px; background: #e2e8f0;
+      border-radius: 999px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 999px;
+      transition: width 0.85s cubic-bezier(0.16,1,0.3,1);
+    }
+    .pf-green  { background: linear-gradient(90deg,#22c55e,#16a34a); }
+    .pf-orange { background: linear-gradient(90deg,#f59e0b,#d97706); }
+    .pf-red    { background: linear-gradient(90deg,#ef4444,#dc2626); }
+
+    /* ── Modal ──────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 500;
+      display: none; align-items: flex-start; justify-content: center;
+      padding: 24px; overflow-y: auto;
+    }
+    .modal-overlay.open { display: flex; animation: fadeIn 0.2s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal-box {
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 32px; width: 100%; max-width: 640px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+      animation: cardIn 0.3s cubic-bezier(0.16,1,0.3,1);
+      margin: auto;
+    }
+
+    .modal-title { font-size: 20px; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }
+    .modal-sub   { font-size: 13px; color: var(--text-dim); margin-bottom: 24px; }
+
+    .modal-input {
+      width: 100%;
+      background: var(--surface); border: 1.5px solid var(--border2);
+      color: #f1f5f9; padding: 13px 16px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif; font-size: 15px;
+      outline: none; transition: border-color 0.18s; margin-bottom: 10px;
+    }
+    .modal-input:focus { border-color: var(--accent); }
+
+    .modal-error {
+      font-size: 13px; color: #fca5a5;
+      background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.22);
+      border-radius: var(--radius-xs); padding: 8px 12px;
+      margin-bottom: 12px; display: none;
+    }
+
+    .btn-primary {
+      width: 100%; background: var(--accent); color: #fff; border: none;
+      padding: 13px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: background 0.18s; margin-bottom: 10px;
+    }
+    .btn-primary:hover { background: #ea6c08; }
+
+    .btn-ghost {
+      width: 100%; background: transparent; color: var(--text-dim);
+      border: 1px solid var(--border2); padding: 11px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif; font-size: 14px;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .btn-ghost:hover { border-color: #475569; color: #94a3b8; }
+
+    .upload-area {
+      border: 2px dashed rgba(249,115,22,0.3);
+      border-radius: var(--radius); padding: 28px 24px; text-align: center;
+      cursor: pointer; transition: all 0.18s; margin-bottom: 16px;
+      background: rgba(249,115,22,0.025);
+    }
+    .upload-area:hover, .upload-area.dragover {
+      border-color: var(--accent); background: rgba(249,115,22,0.06);
+    }
+    .upload-icon { font-size: 32px; margin-bottom: 8px; }
+    .upload-text { font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+    .upload-text strong { color: var(--accent); }
+    #fileInput { display: none; }
+
+    .alert {
+      border-radius: var(--radius-xs); padding: 11px 14px;
+      font-size: 13px; font-weight: 500; margin-bottom: 14px; display: none;
+    }
+    .alert-ok  { background: rgba(34,197,94,0.08);  border: 1px solid rgba(34,197,94,0.22);  color: #86efac; }
+    .alert-err { background: rgba(239,68,68,0.08);  border: 1px solid rgba(239,68,68,0.22);  color: #fca5a5; }
+
+    /* ── Admin Data Viewer ───────────────────────── */
+    .data-view {
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .dv-head {
+      background: var(--surface);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .dv-title {
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px;
+      color: #94a3b8;
+    }
+
+    .dv-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; font-weight: 600; color: #86efac;
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.2);
+      padding: 2px 8px; border-radius: 999px;
+    }
+
+    .dv-body { padding: 14px 16px; }
+
+    .dv-section-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; color: var(--text-muted); margin-bottom: 8px;
+    }
+
+    .col-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; }
+
+    .col-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 4px;
+    }
+    .col-chip-ok  { background: rgba(34,197,94,0.1);  color: #86efac; border: 1px solid rgba(34,197,94,0.2); }
+    .col-chip-ok.highlight { background: rgba(249,115,22,0.12); color: var(--accent); border-color: rgba(249,115,22,0.3); }
+    .col-chip-miss { background: rgba(239,68,68,0.1); color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+
+    .dv-warn {
+      font-size: 12px; color: #fcd34d;
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: var(--radius-xs); padding: 8px 10px; margin-bottom: 12px;
+    }
+
+    /* Preview table */
+    .preview-table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .preview-table {
+      width: 100%; border-collapse: collapse;
+      font-size: 12px; min-width: 400px;
+    }
+
+    .preview-table th {
+      background: var(--surface);
+      color: #94a3b8; font-weight: 700;
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+      padding: 8px 12px; text-align: left;
+      border-bottom: 1px solid var(--border2);
+      white-space: nowrap;
+    }
+
+    .preview-table td {
+      padding: 8px 12px; color: #cbd5e1;
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; white-space: nowrap;
+      max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .preview-table tr:last-child td { border-bottom: none; }
+    .preview-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .preview-table td.td-id { color: var(--accent); font-weight: 600; }
+    .preview-table td.td-active { color: #86efac; }
+    .preview-table td.td-expired { color: #fca5a5; }
+    .preview-table td.td-due { color: #fcd34d; }
+
+    .btn-clear {
+      width: 100%; background: transparent;
+      color: #fca5a5; border: 1px solid rgba(239,68,68,0.3);
+      padding: 9px; border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.18s; margin-bottom: 14px;
+    }
+    .btn-clear:hover { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.5); }
+
+
+    /* ── Loading spinner ────────────────────────── */
+    .spinner {
+      width: 30px; height: 30px; margin: 0 auto 12px;
+      border: 3px solid rgba(249,115,22,0.15);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-box {
+      text-align: center; padding: 52px 24px; display: none;
+    }
+    .loading-box p { font-size: 14px; color: var(--text-dim); }
+    /* ── Responsive ─────────────────────────────── */
+    @media (max-width: 580px) {
+      main { padding: 36px 16px 60px; }
+      .hero-title { font-size: 26px; }
+      .search-wrap { flex-direction: column; }
+      .search-btn { width: 100%; }
+      .card-head { flex-direction: column; gap: 14px; padding: 22px 20px; }
+      .c-section, .progress-wrap { padding: 18px 20px; }
+      .info-grid-3 { grid-template-columns: 1fr 1fr; }
+      .modal-box { padding: 24px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <div class="logo">
+    <div class="logo-mark">🏋️</div>
+    <div>
+      <div class="logo-name">GTM Gym</div>
+      <div class="logo-sub">Member Lookup System</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="dataBadge" class="data-badge"></span>
+    <button class="admin-btn" onclick="openAdmin()">⚙ Admin</button>
+  </div>
+</header>
+
+<!-- Main -->
+<main>
+  <section class="search-section">
+    <div class="hero-tag">⚡ Member Portal</div>
+    <h1 class="hero-title">Find Member Details</h1>
+    <p class="hero-sub">Enter a Membership ID to view full member information</p>
+
+    <div class="search-wrap">
+      <input
+        id="searchInput" class="search-input" type="text"
+        placeholder="e.g. A003" autocomplete="off" spellcheck="false"
+        onkeydown="if(event.key==='Enter')doSearch()"
+      />
+      <button class="search-btn" onclick="doSearch()">Search</button>
+    </div>
+
+    <div id="chipsWrap" class="chips-wrap">
+      <p class="chips-label">Sample IDs</p>
+      <div id="chipsRow" class="chips-row"></div>
+    </div>
+  </section>
+
+  <div id="noDataBox" class="no-data-box">
+    <div class="no-data-icon">📂</div>
+    <div class="no-data-title">No Data Loaded</div>
+    <div class="no-data-body">Ask the admin to upload the Excel file using the Admin panel (top right).</div>
+  </div>
+
+  <div id="loadingBox" class="loading-box">
+    <div class="spinner"></div>
+    <p>Loading member data…</p>
+  </div>
+
+  <div id="resultArea"></div>
+</main>
+
+<!-- Admin Modal -->
+<div id="adminModal" class="modal-overlay" onclick="overlayClick(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+
+    <!-- Step 1: Password -->
+    <div id="pwStep">
+      <div class="modal-title">Admin Access</div>
+      <div class="modal-sub">Enter the admin password to continue.</div>
+      <input
+        id="pwInput" type="password" class="modal-input"
+        placeholder="Password" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')checkPw()"
+      />
+      <div id="pwError" class="modal-error">Incorrect password. Please try again.</div>
+      <button class="btn-primary" onclick="checkPw()">Unlock</button>
+      <button class="btn-ghost" onclick="closeAdmin()">Cancel</button>
+    </div>
+
+    <!-- Step 2: Upload + Data View -->
+    <div id="uploadStep" style="display:none">
+      <div class="modal-title">Upload Member Data</div>
+      <div class="modal-sub">Upload a new file to replace current data, or review what's already loaded.</div>
+
+      <div id="uploadArea" class="upload-area"
+           onclick="document.getElementById('fileInput').click()"
+           ondragover="onDragOver(event)" ondragleave="onDragLeave()" ondrop="onDrop(event)">
+        <div class="upload-icon">📊</div>
+        <div class="upload-text">
+          <strong>Click to upload file</strong> or drag &amp; drop<br>
+          <span style="font-size:12px;color:#475569">.xlsx &nbsp;·&nbsp; .xls &nbsp;·&nbsp; .csv</span>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)" />
+
+      <div id="alertOk"  class="alert alert-ok"></div>
+      <div id="alertErr" class="alert alert-err"></div>
+
+      <!-- Data viewer (shown when data is loaded) -->
+      <div id="dataView" class="data-view">
+        <div class="dv-head">
+          <span class="dv-title">Loaded Data</span>
+          <span id="dvCount" class="dv-count"></span>
+        </div>
+        <div class="dv-body">
+          <div class="dv-section-label">Detected Columns</div>
+          <div id="colChips" class="col-chips"></div>
+          <div id="dvWarn" class="dv-warn" style="display:none"></div>
+          <div class="dv-section-label">Preview (first 10 rows)</div>
+          <div class="preview-table-wrap">
+            <table class="preview-table" id="previewTable"></table>
+          </div>
+          <button class="btn-clear" onclick="clearData()">🗑 Clear All Data</button>
+        </div>
+      </div>
+
+      <button class="btn-ghost" onclick="closeAdmin()">Close</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'gtmData';
+  const ADMIN_PASS  = 'gtm2025';
+
+  /* Expected columns — used for validation warnings */
+  const EXPECTED_COLS = ['ID','Name','Gender','Type','Comment','Payment Mode',
+    'Amount Paid','Balance','Package','Month','Start Date','End Date',
+    'No of Days','Status','Mobile Number'];
+
+  let members = [];
+
+  /* ── Init ─────────────────────────────────── */
+  async function init() {
+    /* Show cached data instantly while fetching */
+    try {
+      const cached = localStorage.getItem(STORAGE_KEY);
+      if (cached) {
+        const data = JSON.parse(cached);
+        if (data.length) { members = data; renderChips(); updateBadge(); }
+      }
+    } catch (_) {}
+
+    /* Fetch fresh data from Netlify */
+    document.getElementById('loadingBox').style.display = 'block';
+    try {
+      const res = await fetch('/api/members', { cache: 'no-store' });
+      if (res.ok) {
+        const fresh = await res.json();
+        if (Array.isArray(fresh) && fresh.length) {
+          members = fresh;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+          renderChips();
+          updateBadge();
+          document.getElementById('loadingBox').style.display = 'none';
+          return;
+        }
+      }
+    } catch (_) { /* offline or local file — fall through to cache */ }
+
+    document.getElementById('loadingBox').style.display = 'none';
+    if (!members.length) document.getElementById('noDataBox').style.display = 'block';
+  }
+
+  function updateBadge() {
+    const b = document.getElementById('dataBadge');
+    b.textContent = members.length + ' members';
+    b.style.display = 'inline-block';
+  }
+
+  /* ── Chips ────────────────────────────────── */
+  function renderChips() {
+    const row = document.getElementById('chipsRow');
+    row.innerHTML = '';
+    members.slice(0, 5).forEach(m => {
+      const id = String(getField(m, 'ID')).trim();
+      if (!id || id === '—') return;
+      const btn = document.createElement('button');
+      btn.className = 'chip';
+      btn.textContent = id;
+      btn.onclick = () => { document.getElementById('searchInput').value = id; doSearch(); };
+      row.appendChild(btn);
+    });
+    document.getElementById('chipsWrap').style.display = 'block';
+    document.getElementById('noDataBox').style.display = 'none';
+  }
+
+  /* ── Key normalizer ──────────────────────── */
+  /* Strips BOM, collapses all whitespace variants (non-breaking space,
+     double spaces, tabs) to a single regular space, then lowercases. */
+  function normKey(k) {
+    return String(k)
+      .replace(/^﻿/, '')        // BOM
+      .replace(/[   ​]+/g, ' ') // fancy spaces → regular space
+      .replace(/\s+/g, ' ')         // collapse multiple spaces
+      .trim()
+      .toLowerCase();
+  }
+
+  /* ── Column-safe field getter ─────────────── */
+  /* Pass 1 – normKey exact  : "Start Date" === "start date"
+     Pass 2 – normKey no-space: "Startdate"  === "startdate" (merged words) */
+  function getField(row, colName, fallback) {
+    const target     = normKey(colName);
+    const targetFlat = target.replace(/\s/g, '');
+    const key = Object.keys(row).find(k => {
+      const nk = normKey(k);
+      return nk === target || nk.replace(/\s/g, '') === targetFlat;
+    });
+    if (key !== undefined && row[key] !== null && String(row[key]).trim() !== '')
+      return String(row[key]).trim();
+    return fallback !== undefined ? fallback : '—';
+  }
+
+  /* ── Search ───────────────────────────────── */
+  function doSearch() {
+    const q = document.getElementById('searchInput').value.trim().toUpperCase();
+    const area = document.getElementById('resultArea');
+    if (!q) { area.innerHTML = ''; return; }
+
+    if (!members.length) {
+      area.innerHTML = '';
+      document.getElementById('noDataBox').style.display = 'block';
+      return;
+    }
+
+    const m = members.find(r => getField(r, 'ID', '').trim().toUpperCase() === q);
+
+    if (!m) {
+      area.innerHTML = `
+        <div class="not-found-box">
+          <p>No member found with ID <span class="nf-id">${esc(q)}</span></p>
+        </div>`;
+      return;
+    }
+
+    area.innerHTML = buildCard(m);
+    setTimeout(() => area.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+  }
+
+  /* ── Card Builder ─────────────────────────── */
+  function buildCard(m) {
+    const g = k => getField(m, k);
+
+    const id      = g('ID');
+    const name    = g('Name');
+    const gender  = g('Gender');
+    const type    = g('Type');
+    const status  = g('Status');
+    const pkg     = g('Package');
+    const month   = toMonthName(g('Month'));
+    const payMode = g('Payment Mode');
+    const comment = g('Comment');
+    const startD  = g('Start Date');
+    const endD    = g('End Date');
+    const noDays  = g('No of Days');
+    const amtPaid = g('Amount Paid');
+    const balance = g('Balance');
+    const mobile  = g('Mobile Number');
+
+    /* Status class */
+    const sl = status.toLowerCase();
+    let sClass = 's-default';
+    if      (sl === 'active' || sl.includes('active'))      sClass = 's-active';
+    else if (sl.includes('due') || sl.includes('payment'))  sClass = 's-due';
+    else if (sl.includes('expir'))                          sClass = 's-expired';
+
+    /* Days remaining */
+    const daysNum = parseFloat(noDays.replace(/[^0-9.-]/g, ''));
+    const daysRed = !isNaN(daysNum) && daysNum < 0;
+
+    /* Balance */
+    const balNum  = parseFloat(String(balance).replace(/[^0-9.-]/g, ''));
+    const balClass = (!isNaN(balNum) && balNum > 0) ? 'red' : 'green';
+
+    /* INR format */
+    const inr = v => {
+      const n = parseFloat(String(v).replace(/[^0-9.-]/g, ''));
+      return isNaN(n) ? v : '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0 });
+    };
+
+    /* Progress */
+    const prog = calcProgress(startD, endD);
+
+    const gTag = gender !== '—' ? `<span class="tag tag-g">${esc(gender)}</span>` : '';
+    const tTag = type   !== '—' ? `<span class="tag tag-t">${esc(type)}</span>`   : '';
+    const commentClass = comment === '—' ? 'faded' : '';
+
+    const progressHtml = prog.pct !== null ? `
+    <div class="progress-wrap">
+      <div class="progress-hd">
+        <span class="progress-lbl">Membership Progress</span>
+        <span class="progress-pct">${prog.pct}% elapsed</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill ${prog.cls}" style="width:${prog.pct}%"></div>
+      </div>
+    </div>` : '';
+
+    return `<div class="result-card">
+  <div class="card-head">
+    <div>
+      <div class="member-name">${esc(name)}</div>
+      <div class="member-id-pill">${esc(id)}</div>
+      <div class="member-tags">${gTag}${tTag}</div>
+    </div>
+    <div class="status-pill ${sClass}">${esc(status)}</div>
+  </div>
+
+  <div class="c-section">
+    <div class="section-hd">Membership Info</div>
+    <div class="info-grid">
+      <div><div class="info-lbl">Package</div><div class="info-val">${esc(pkg)}</div></div>
+      <div><div class="info-lbl">Month</div><div class="info-val">${esc(month)}</div></div>
+      <div><div class="info-lbl">Payment Mode</div><div class="info-val">${esc(payMode)}</div></div>
+      <div><div class="info-lbl">Comment</div><div class="info-val ${commentClass}">${esc(comment)}</div></div>
+    </div>
+  </div>
+
+  <div class="c-section">
+    <div class="section-hd">Membership Period</div>
+    <div class="info-grid info-grid-3">
+      <div><div class="info-lbl">Start Date</div><div class="info-val mono">${esc(startD)}</div></div>
+      <div><div class="info-lbl">End Date</div><div class="info-val mono">${esc(endD)}</div></div>
+      <div>
+        <div class="info-lbl">Days Remaining</div>
+        <div class="info-val mono ${daysRed ? 'red' : ''}">${esc(noDays)}</div>
+      </div>
+    </div>
+  </div>
+
+  ${progressHtml}
+
+  <div class="c-section">
+    <div class="section-hd">Payment Details</div>
+    <div class="info-grid info-grid-3">
+      <div><div class="info-lbl">Amount Paid</div><div class="info-val mono green">${esc(inr(amtPaid))}</div></div>
+      <div><div class="info-lbl">Balance Due</div><div class="info-val mono ${balClass}">${esc(inr(balance))}</div></div>
+      <div><div class="info-lbl">Mobile Number</div><div class="info-val mono">${esc(mobile)}</div></div>
+    </div>
+  </div>
+</div>`;
+  }
+
+  /* ── Month name formatter ─────────────────── */
+  const MONTH_NAMES = ['January','February','March','April','May','June',
+                       'July','August','September','October','November','December'];
+
+  function toMonthName(val) {
+    if (!val || val === '—') return '—';
+    const d = parseDate(val);
+    if (d) return MONTH_NAMES[d.getMonth()] + ' ' + d.getFullYear();
+    /* Already a plain number 1-12 */
+    const n = parseInt(val, 10);
+    if (!isNaN(n) && n >= 1 && n <= 12) return MONTH_NAMES[n - 1];
+    return val; // already a string like "March"
+  }
+
+  /* ── Progress Calc ────────────────────────── */
+  function calcProgress(s, e) {
+    if (s === '—' || e === '—') return { pct: null };
+    const start = parseDate(s);
+    const end   = parseDate(e);
+    if (!start || !end) return { pct: null };
+
+    const today = new Date(); today.setHours(0,0,0,0);
+    const total   = end - start;
+    const elapsed = today - start;
+    if (total <= 0) return { pct: 100, cls: 'pf-red' };
+
+    const pct = Math.round(Math.max(0, Math.min(100, (elapsed / total) * 100)));
+    const cls = pct >= 100 ? 'pf-red' : pct >= 75 ? 'pf-orange' : 'pf-green';
+    return { pct, cls };
+  }
+
+  function parseDate(s) {
+    if (!s || s === '—') return null;
+    const str = s.toString().trim();
+
+    /* Excel serial */
+    if (/^\d+$/.test(str)) {
+      const n = parseInt(str);
+      if (n > 30000) {
+        const d = new Date((n - 25569) * 86400000);
+        return isNaN(d.getTime()) ? null : d;
+      }
+    }
+
+    /* DD/MM/YYYY or DD-MM-YYYY */
+    let m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      const y = m[3].length === 2 ? '20' + m[3] : m[3];
+      const d = new Date(+y, +m[2] - 1, +m[1]);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    /* YYYY-MM-DD */
+    m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const d = new Date(+m[1], +m[2] - 1, +m[3]);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    /* DD-Mon-YYYY e.g. 01-Jan-2025 */
+    m = str.match(/^(\d{1,2})[- ]([A-Za-z]{3})[- ](\d{4})$/);
+    if (m) {
+      const mons = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+      const mo = mons.indexOf(m[2].toLowerCase());
+      if (mo !== -1) { const d = new Date(+m[3], mo, +m[1]); return isNaN(d.getTime()) ? null : d; }
+    }
+
+    /* Fallback */
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /* ── HTML escape ──────────────────────────── */
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Admin Data Viewer ────────────────────── */
+  function renderDataView(data) {
+    if (!data || !data.length) {
+      document.getElementById('dataView').style.display = 'none';
+      return;
+    }
+
+    const detectedCols = Object.keys(data[0]);
+
+    /* Record count */
+    document.getElementById('dvCount').textContent = data.length + ' records';
+
+    /* Column chips */
+    const chipsEl = document.getElementById('colChips');
+    chipsEl.innerHTML = '';
+    const missing = [];
+
+    const colMatch = (a, b) => {
+      const na = normKey(a), nb = normKey(b);
+      return na === nb || na.replace(/\s/g,'') === nb.replace(/\s/g,'');
+    };
+
+    EXPECTED_COLS.forEach(col => {
+      const found = detectedCols.some(dc => colMatch(dc, col));
+      const chip = document.createElement('span');
+      chip.className = 'col-chip ' + (found ? 'col-chip-ok' : 'col-chip-miss');
+      if (col === 'ID' && found) chip.classList.add('highlight');
+      chip.textContent = found ? col : col + ' ✕';
+      chipsEl.appendChild(chip);
+      if (!found) missing.push(col);
+    });
+
+    /* Also show any extra columns not in expected list */
+    detectedCols.forEach(dc => {
+      const known = EXPECTED_COLS.some(ec => colMatch(ec, dc));
+      if (!known) {
+        const chip = document.createElement('span');
+        chip.className = 'col-chip col-chip-ok';
+        chip.style.opacity = '0.5';
+        chip.title = 'Extra column (not used)';
+        chip.textContent = dc + ' +';
+        chipsEl.appendChild(chip);
+      }
+    });
+
+    /* Warnings */
+    const warnEl = document.getElementById('dvWarn');
+    if (missing.length) {
+      warnEl.textContent = '⚠ Missing columns: ' + missing.join(', ') +
+        '. These fields will show as "—" in search results.';
+      warnEl.style.display = 'block';
+    } else {
+      warnEl.style.display = 'none';
+    }
+
+    /* Preview table — show ID, Name, Status, Mobile, Balance */
+    const previewCols = ['ID','Name','Status','Mobile Number','Balance'];
+    const table = document.getElementById('previewTable');
+    const rows  = data.slice(0, 10);
+
+    let html = '<thead><tr>';
+    previewCols.forEach(c => { html += `<th>${esc(c)}</th>`; });
+    html += '</tr></thead><tbody>';
+
+    rows.forEach(row => {
+      html += '<tr>';
+      previewCols.forEach(c => {
+        const val = getField(row, c, '');
+        let tdClass = '';
+        if (c === 'ID') tdClass = 'td-id';
+        else if (c === 'Status') {
+          const sl = val.toLowerCase();
+          if (sl.includes('active') && !sl.includes('inactive')) tdClass = 'td-active';
+          else if (sl.includes('expir')) tdClass = 'td-expired';
+          else if (sl.includes('due') || sl.includes('payment')) tdClass = 'td-due';
+        }
+        html += `<td class="${tdClass}" title="${esc(val)}">${esc(val || '—')}</td>`;
+      });
+      html += '</tr>';
+    });
+
+    html += '</tbody>';
+    table.innerHTML = html;
+
+    document.getElementById('dataView').style.display = 'block';
+  }
+
+  /* ── Clear Data ───────────────────────────── */
+  function clearData() {
+    if (!confirm('Are you sure you want to clear all member data? This cannot be undone.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    members = [];
+    document.getElementById('dataView').style.display    = 'none';
+    document.getElementById('dataBadge').style.display   = 'none';
+    document.getElementById('chipsWrap').style.display   = 'none';
+    document.getElementById('noDataBox').style.display   = 'block';
+    document.getElementById('resultArea').innerHTML      = '';
+    showAlert('ok', '✓ All data cleared.');
+  }
+
+  /* ── Admin modal ──────────────────────────── */
+  function openAdmin() {
+    document.getElementById('adminModal').classList.add('open');
+    document.getElementById('pwStep').style.display     = 'block';
+    document.getElementById('uploadStep').style.display = 'none';
+    document.getElementById('pwInput').value = '';
+    document.getElementById('pwError').style.display   = 'none';
+    document.getElementById('alertOk').style.display   = 'none';
+    document.getElementById('alertErr').style.display  = 'none';
+    setTimeout(() => document.getElementById('pwInput').focus(), 80);
+  }
+
+  function closeAdmin() {
+    document.getElementById('adminModal').classList.remove('open');
+  }
+
+  function overlayClick(e) {
+    if (e.target === document.getElementById('adminModal')) closeAdmin();
+  }
+
+  function checkPw() {
+    if (document.getElementById('pwInput').value === ADMIN_PASS) {
+      document.getElementById('pwStep').style.display     = 'none';
+      document.getElementById('uploadStep').style.display = 'block';
+      /* Show existing data if any */
+      if (members.length) renderDataView(members);
+    } else {
+      document.getElementById('pwError').style.display = 'block';
+      document.getElementById('pwInput').value = '';
+      document.getElementById('pwInput').focus();
+    }
+  }
+
+  /* ── File upload ──────────────────────────── */
+  function handleFile(e) {
+    const file = e.target.files[0];
+    if (file) processFile(file);
+    e.target.value = '';
+  }
+
+  function onDragOver(e) { e.preventDefault(); document.getElementById('uploadArea').classList.add('dragover'); }
+  function onDragLeave()  { document.getElementById('uploadArea').classList.remove('dragover'); }
+  function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadArea').classList.remove('dragover');
+    if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+  }
+
+  function processFile(file) {
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        /* cellDates: true → SheetJS converts Excel date serials to JS Date objects */
+        const wb   = XLSX.read(data, { type: 'array', cellDates: true });
+        const ws   = wb.Sheets[wb.SheetNames[0]];
+        /* raw: true → we receive Date objects (not pre-formatted strings) */
+        const raw  = XLSX.utils.sheet_to_json(ws, { raw: true, defval: '' });
+
+        if (!raw.length) { showAlert('err', '⚠ File appears empty or has no data rows.'); return; }
+
+        /* Normalize column names (BOM, fancy spaces, collapse) + format Date objects → DD/MM/YYYY */
+        const json = raw.map(row => {
+          const n = {};
+          Object.keys(row).forEach(k => {
+            /* Preserve original casing but strip hidden characters and collapse spaces */
+            const clean = k
+              .replace(/^﻿/, '')        // BOM
+              .replace(/[   ​­]+/g, ' ') // fancy spaces → regular space
+              .replace(/\s+/g, ' ')         // collapse
+              .trim();
+            let val = row[k];
+            if (val instanceof Date && !isNaN(val.getTime())) {
+              const dd   = String(val.getDate()).padStart(2, '0');
+              const mm   = String(val.getMonth() + 1).padStart(2, '0');
+              const yyyy = val.getFullYear();
+              val = `${dd}-${mm}-${yyyy}`;
+            } else {
+              val = (val !== null && val !== undefined) ? String(val) : '';
+            }
+            n[clean] = val;
+          });
+          return n;
+        });
+
+        /* Upload to Netlify */
+        showAlert('ok', '⏳ Saving ' + json.length + ' records to cloud…');
+        document.getElementById('alertOk').style.display = 'block';
+
+        const saveRes = await fetch('/api/members', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: ADMIN_PASS, data: json })
+        });
+        const result = await saveRes.json().catch(() => ({}));
+
+        if (!saveRes.ok) {
+          showAlert('err', '✕ ' + (result.error || 'Failed to save to server.'));
+          return;
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(json));
+        members = json;
+        renderChips();
+        updateBadge();
+        renderDataView(json);
+        showAlert('ok', '✓ ' + json.length + ' member records saved to cloud!');
+      } catch (err) {
+        showAlert('err', '✕ Failed to parse file: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function showAlert(type, msg) {
+    const ok  = document.getElementById('alertOk');
+    const err = document.getElementById('alertErr');
+    ok.style.display = err.style.display = 'none';
+    if (type === 'ok') { ok.textContent = msg;  ok.style.display  = 'block'; }
+    else               { err.textContent = msg; err.style.display = 'block'; }
+  }
+
+  init();
+</script>
+</body>
+</html>

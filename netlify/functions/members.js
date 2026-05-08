@@ -3,34 +3,52 @@ const { getStore } = require('@netlify/blobs');
 const ADMIN_PASS = process.env.ADMIN_PASS || 'gtm2025';
 
 exports.handler = async (event) => {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
 
-  const store = getStore('gymdata');
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
 
-  /* GET — return stored member list */
+  /* ── GET: return stored members ── */
   if (event.httpMethod === 'GET') {
     try {
-      const data = await store.get('members', { type: 'text' });
+      const store = getStore('gymdata');
+      const data  = await store.get('members', { type: 'text' });
       return { statusCode: 200, headers, body: data || '[]' };
-    } catch {
+    } catch (e) {
+      /* Nothing stored yet — return empty array, not an error */
       return { statusCode: 200, headers, body: '[]' };
     }
   }
 
-  /* POST — save new member list (password required) */
+  /* ── POST: save members ── */
   if (event.httpMethod === 'POST') {
+    let body;
     try {
-      const { password, data } = JSON.parse(event.body || '{}');
-      if (password !== ADMIN_PASS)
-        return { statusCode: 401, headers, body: JSON.stringify({ error: 'Incorrect password.' }) };
-      if (!Array.isArray(data) || !data.length)
-        return { statusCode: 400, headers, body: JSON.stringify({ error: 'No data provided.' }) };
-      await store.set('members', JSON.stringify(data));
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, count: data.length }) };
+      body = JSON.parse(event.body || '{}');
+    } catch {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Bad request body.' }) };
+    }
+
+    if (body.password !== ADMIN_PASS)
+      return { statusCode: 401, headers, body: JSON.stringify({ error: 'Incorrect password.' }) };
+
+    if (!Array.isArray(body.data) || body.data.length === 0)
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'No member data received.' }) };
+
+    try {
+      const store = getStore('gymdata');
+      await store.set('members', JSON.stringify(body.data));
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, count: body.data.length }) };
     } catch (e) {
-      return { statusCode: 500, headers, body: JSON.stringify({ error: e.message }) };
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Storage error: ' + e.message }) };
     }
   }
 
-  return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
+  return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed.' }) };
 };

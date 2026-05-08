@@ -1135,15 +1135,18 @@
         showAlert('ok', '⏳ Saving ' + json.length + ' records to cloud…');
         document.getElementById('alertOk').style.display = 'block';
 
-        const saveRes = await fetch('/api/members', {
+        const saveRes  = await fetch('/api/members', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password: ADMIN_PASS, data: json })
         });
-        const result = await saveRes.json().catch(() => ({}));
+        const rawText  = await saveRes.text();
+        let result = {};
+        try { result = JSON.parse(rawText); } catch (_) {}
 
         if (!saveRes.ok) {
-          showAlert('err', '✕ ' + (result.error || 'Failed to save to server.'));
+          const detail = result.error || rawText.slice(0, 120) || 'No response from server.';
+          showAlert('err', '✕ HTTP ' + saveRes.status + ' — ' + detail);
           return;
         }
 
